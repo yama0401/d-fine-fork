@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fine-tune LibreDFINEm on the prepared 2-class dataset, then score an eval set."""
+"""Fine-tune LibreDFINEm on the prepared 2-class dataset."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ DEFAULT_DATA = ROOT / "data" / "factory_vehicles" / "data.yaml"
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="LibreDFINEm を車とフォークリフト向けに追加学習する")
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
-    parser.add_argument("--eval-dir", type=Path, required=True, help="自分で用意した検証データ")
+    parser.add_argument("--eval-dir", type=Path, help="ラベル付き検証データ。指定したときだけ検知率を比較する")
     parser.add_argument("--model", default="LibreDFINEm.pt")
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--imgsz", type=int, default=640)
@@ -30,7 +30,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--project", type=Path, default=ROOT / "runs" / "train")
     parser.add_argument("--name", default="dfine_factory")
     parser.add_argument("--prepare", action="store_true", help="学習データの作成から実行する")
-    parser.add_argument("--skip-eval", action="store_true")
     parser.add_argument("--conf", type=float, default=0.25)
     return parser.parse_args()
 
@@ -94,8 +93,12 @@ def main() -> None:
     )
     best = find_best(args.project, args.name)
     print(f"best weights: {best}")
+    print(
+        "1 枚の判定: "
+        f"python scripts/predict.py --weights {best} --image path/to/one.jpg"
+    )
 
-    if args.skip_eval:
+    if args.eval_dir is None:
         return
     subprocess.run(
         [

@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -45,6 +46,49 @@ class LabelConversionTest(unittest.TestCase):
     def test_iou_of_identical_boxes(self):
         box = (0.0, 0.0, 10.0, 10.0)
         self.assertAlmostEqual(iou(box, box), 1.0)
+
+    def test_predict_stops_when_weights_path_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            image = Path(tmp) / "one.jpg"
+            image.write_bytes(b"not-an-image")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "predict.py"),
+                    "--image",
+                    str(image),
+                    "--weights",
+                    str(Path(tmp) / "missing" / "best.pt"),
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("重みがありません", result.stderr + result.stdout)
+
+    def test_predict_stops_when_image_is_missing(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "predict.py"), "--image", "missing.jpg"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("画像がありません", result.stderr + result.stdout)
+
+    def test_train_help_does_not_require_eval_dir(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "train.py"), "--help"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("[--eval-dir EVAL_DIR]", result.stdout)
 
 
 if __name__ == "__main__":
